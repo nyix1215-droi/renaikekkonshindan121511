@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>恋愛力×結婚力診断（ゴージャス版・改良）</title>
+<style>
+  :root{
+    --pink1:#ffdce6;
+    --pink2:#ff9fca;
+    --accent:#b76e79;
+    --gold-grad: linear-gradient(135deg,#f6d365,#fda085);
+  }
+  html,body{height:100%;margin:0;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,Helvetica,Arial,sans-serif;}
+  body{
+    background: linear-gradient(135deg,var(--pink1),#fff5f8);
+    display:flex;align-items:center;justify-content:center;padding:28px;box-sizing:border-box;color:#222;
+  }
+
+  .wrap{ width:100%; max-width:760px; }
+
+  .card{
+    background:#fff;
+    border-radius:18px;
+    padding:26px;
+    box-shadow:0 14px 40px rgba(0,0,0,0.12);
+    margin-bottom:14px;
+  }
+
+  header{
+    background: linear-gradient(90deg,#ff69b4,#ffb6c1);
+    border-radius:12px;
+    padding:18px;
+    color:#fff;
+    text-align:center;
+    font-size:1.6rem;
+    font-weight:700;
+    box-shadow:0 8px 18px rgba(0,0,0,0.12);
+    margin-bottom:18px;
+  }
+
+  .progress{
+    font-size:0.9rem;color:#666;margin-bottom:12px;text-align:right;
+  }
+
+  .question-title{ color:var(--accent); font-size:1.2rem; margin-bottom:14px; }
+
+  .options{ display:flex; flex-direction:column; gap:10px; }
+  .opt-btn{
+    border:2px solid #ffd0e4;
+    background:#fff;
+    padding:12px 14px;
+    border-radius:12px;
+    font-size:1rem;
+    cursor:pointer;
+    text-align:left;
+    transition:all .15s ease;
+    box-shadow:0 6px 18px rgba(0,0,0,0.06);
+  }
+  .opt-btn:hover{ transform:translateY(-3px); background:#ff8fc6; color:white; border-color:#ff8fc6; }
+  .opt-btn.selected{ background:#ff8fc6; color:#fff; border-color:#ff8fc6; }
+
+  .nav{
+    display:flex; gap:12px; justify-content:space-between; margin-top:18px; align-items:center;
+  }
+  .nav .btn{
+    padding:10px 18px; border-radius:10px; border:none; cursor:pointer; font-weight:700;
+  }
+  .btn-gold{ background:var(--gold-grad); color:#fff; box-shadow:0 8px 22px rgba(0,0,0,0.12); }
+  .btn-gray{ background:#f5f5f5; color:#333; border:1px solid #eee; }
+
+  .form-row{ display:flex; gap:12px; flex-direction:column; margin-top:8px; }
+  input[type=text], input[type=email], input[type=tel]{
+    padding:12px; font-size:1rem; border-radius:10px; border:1px solid #ddd; width:100%;
+  }
+
+  .result-card{
+    background:linear-gradient(180deg,rgba(255,255,255,0.98),#fff);
+    border:2px solid rgba(246,211,101,0.18);
+    padding:18px;border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.08);
+  }
+
+  .small-muted{ font-size:0.9rem;color:#777;margin-top:8px; }
+
+  @media (max-width:520px){
+    .nav{ flex-direction:column-reverse; gap:10px; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>💍 恋愛力 × 結婚力 診断</header>
+
+    <div id="quizCard" class="card">
+      <div class="progress" id="progressText">質問 1 / 20</div>
+      <div id="questionArea">
+        <!-- 動的に挿入されます -->
+      </div>
+
+      <div class="nav" style="margin-top:16px;">
+        <button id="backBtn" class="btn btn-gray" style="visibility:hidden">戻る</button>
+        <button id="nextBtn" class="btn btn-gold" disabled>次へ</button>
+      </div>
+      <div class="small-muted">※ 質問は1問ずつ表示されます。最後に個人情報を入力して結果を表示します。</div>
+    </div>
+
+    <div id="formCard" class="card" style="display:none;">
+      <h3 style="color:var(--accent);margin:0 0 12px 0;">診断結果を見るには情報を入力してください</h3>
+      <div class="form-row">
+        <input id="lastName" type="text" placeholder="苗字（必須）">
+        <input id="firstName" type="text" placeholder="名前（必須）">
+        <input id="email" type="email" placeholder="メールアドレス（必須）">
+        <input id="phone" type="tel" placeholder="携帯電話番号（必須）">
+      </div>
+      <div style="margin-top:12px;display:flex;gap:12px;justify-content:flex-end;">
+        <button id="backToQuiz" class="btn btn-gray">前に戻る</button>
+        <button id="submitBtn" class="btn btn-gold">送信して結果を見る</button>
+      </div>
+      <div id="saveStatus" class="small-muted" style="margin-top:10px;"></div>
+    </div>
+
+    <div id="resultCard" class="card" style="display:none;">
+      <div class="result-card" id="resultContent"></div>
+    </div>
+  </div>
+
+<script>
+/* ------------------
+  設定：GASのURLを使う場合はここに入れる（fetch方式のフォールバック）
+  もし Apps Script の HtmlService で提供している場合は google.script.run を使うため空でOK
+-------------------- */
+const scriptUrl = "https://script.google.com/macros/s/AKfycbz4q08NT5qQHw2LjnaslgOR5NkQaGt1uJKaE5eGktnfDSBAKuO2NycHx7qBKxJvvHFBOg/exec"
+;// 例: "https://script.google.com/macros/s/XXXXX/exec"  ※ デプロイ後に差し替えてください
+
+/* --- 質問データ（20問・各選択肢に恋愛(love) と 結婚(marriage) のスコアを割当）--- */
+const qa = [
+  {q:"初対面の異性と話すときの印象は？", a:[
+    {t:"積極的に話す", love:3, marriage:1},
+    {t:"普通に会話できる", love:2, marriage:2},
+    {t:"緊張して話せない", love:0, marriage:1}
+  ]},
+  {q:"恋人と連絡を取る頻度は？", a:[
+    {t:"常に繋がっていたい", love:3, marriage:1},
+    {t:"1日数回", love:2, marriage:2},
+    {t:"1日1回以下で十分", love:0, marriage:2}
+  ]},
+  {q:"理想のデートは？", a:[
+    {t:"一緒に旅行やアクティブ体験", love:3, marriage:2},
+    {t:"映画やテーマパーク", love:2, marriage:1},
+    {t:"落ち着いたカフェで会話", love:1, marriage:2}
+  ]},
+  {q:"気になる人ができたらどうする？", a:[
+    {t:"自分から積極的に行動する", love:3, marriage:1},
+    {t:"自然に距離を縮める", love:2, marriage:2},
+    {t:"相手を待つ", love:0, marriage:2}
+  ]},
+  {q:"恋愛で重視するのは？", a:[
+    {t:"刺激や情熱", love:3, marriage:0},
+    {t:"バランス", love:2, marriage:2},
+    {t:"安定感", love:1, marriage:3}
+  ]},
+  {q:"パートナーと喧嘩したらどうする？", a:[
+    {t:"感情的にぶつかる", love:2, marriage:0},
+    {t:"冷静に話し合う", love:2, marriage:3},
+    {t:"自分から折れる", love:1, marriage:2}
+  ]},
+  {q:"結婚生活で最重要なのは？", a:[
+    {t:"愛情（人間関係）", love:2, marriage:3},
+    {t:"価値観の一致", love:1, marriage:3},
+    {t:"経済的安定", love:0, marriage:3}
+  ]},
+  {q:"相手の収入は気になる？", a:[
+    {t:"とても気になる", love:0, marriage:3},
+    {t:"多少気になる", love:1, marriage:2},
+    {t:"あまり気にしない", love:3, marriage:0}
+  ]},
+  {q:"理想のプロポーズは？", a:[
+    {t:"派手でサプライズ", love:3, marriage:0},
+    {t:"少し演出あり", love:2, marriage:1},
+    {t:"シンプルでOK", love:1, marriage:2}
+  ]},
+  {q:"結婚後の家事分担はどう考える？", a:[
+    {t:"自分も積極的にやる", love:1, marriage:3},
+    {t:"半分ずつ", love:2, marriage:2},
+    {t:"相手に任せたい", love:3, marriage:0}
+  ]},
+  {q:"浮気されたらどうする？", a:[
+    {t:"即別れる", love:1, marriage:0},
+    {t:"状況次第で判断", love:2, marriage:1},
+    {t:"許す可能性あり", love:3, marriage:2}
+  ]},
+  {q:"理想の家族像は？", a:[
+    {t:"明るく賑やか", love:3, marriage:1},
+    {t:"バランスの取れた家庭", love:2, marriage:2},
+    {t:"落ち着いた家庭", love:1, marriage:3}
+  ]},
+  {q:"結婚式はどうしたい？", a:[
+    {t:"豪華にしたい", love:3, marriage:0},
+    {t:"友人も呼びたい", love:2, marriage:1},
+    {t:"身内だけで十分", love:1, marriage:3}
+  ]},
+  {q:"休日の過ごし方は？", a:[
+    {t:"旅行やアウトドア", love:3, marriage:2},
+    {t:"買い物やお出かけ", love:2, marriage:1},
+    {t:"家でゆっくり", love:1, marriage:3}
+  ]},
+  {q:"恋愛のスピード感は？", a:[
+    {t:"直感的に早い", love:3, marriage:0},
+    {t:"普通", love:2, marriage:1},
+    {t:"ゆっくり慎重", love:1, marriage:3}
+  ]},
+  {q:"親への紹介はいつする？", a:[
+    {t:"すぐに紹介したい", love:3, marriage:1},
+    {t:"ある程度付き合ってから", love:2, marriage:2},
+    {t:"結婚が決まってから", love:1, marriage:3}
+  ]},
+  {q:"金銭感覚は？", a:[
+    {t:"使いたいときに使う", love:3, marriage:0},
+    {t:"バランス型", love:2, marriage:1},
+    {t:"堅実で貯金重視", love:1, marriage:3}
+  ]},
+  {q:"恋愛で一番怖いことは？", a:[
+    {t:"飽きられること", love:3, marriage:0},
+    {t:"自然消滅", love:2, marriage:1},
+    {t:"裏切り", love:0, marriage:3}
+  ]},
+  {q:"相手へのサプライズは？", a:[
+    {t:"積極的にしたい", love:3, marriage:1},
+    {t:"たまにする", love:2, marriage:1},
+    {t:"苦手", love:0, marriage:2}
+  ]},
+  {q:"結婚後の理想像は？", a:[
+    {t:"ずっと恋人気分", love:3, marriage:1},
+    {t:"お互い成長できる関係", love:2, marriage:3},
+    {t:"安心・安定重視", love:1, marriage:3}
+  ]}
+];
+
+let idx = 0;
+let selected = null; // index of choice currently selected
+let answers = new Array(qa.length).fill(null);
+let scoreLove = 0;
+let scoreMarriage = 0;
+
+/* DOM */
+const questionArea = document.getElementById("questionArea");
+const progressText = document.getElementById("progressText");
+const backBtn = document.getElementById("backBtn");
+const nextBtn = document.getElementById("nextBtn");
+const quizCard = document.getElementById("quizCard");
+const formCard = document.getElementById("formCard");
+const resultCard = document.getElementById("resultCard");
+const resultContent = document.getElementById("resultContent");
+const saveStatus = document.getElementById("saveStatus");
+
+/* 初期表示 */
+renderQuestion();
+
+/* イベント */
+backBtn.addEventListener('click', ()=> {
+  if(idx === 0) return;
+  // 戻る処理：選択を復元
+  idx--;
+  renderQuestion();
+});
+nextBtn.addEventListener('click', ()=> {
+  if(selected === null) return;
+  // 保存選択
+  answers[idx] = selected;
+  // advance
+  idx++;
+  selected = null;
+  if(idx >= qa.length){
+    // show form
+    quizCard.style.display = 'none';
+    formCard.style.display = 'block';
+    return;
+  }
+  renderQuestion();
+});
+
+/* 戻る from form */
+document.getElementById('backToQuiz').addEventListener('click', () => {
+  formCard.style.display = 'none';
+  quizCard.style.display = 'block';
+});
+
+/* submit */
+document.getElementById('submitBtn').addEventListener('click', submitForm);
+
+/* 関数群 */
+function renderQuestion(){
+  const qobj = qa[idx];
+  progressText.textContent = `質問 ${idx+1} / ${qa.length}`;
+  backBtn.style.visibility = idx === 0 ? 'hidden' : 'visible';
+  nextBtn.disabled = true;
+  nextBtn.textContent = '次へ';
+  // もしすでに回答済みなら選択を復元
+  const prev = answers[idx];
+  selected = prev !== null ? prev : null;
+
+  // build options
+  let optsHTML = qobj.a.map((opt,i) => {
+    // mark selected
+    const selClass = (selected === i) ? 'selected' : '';
+    return `<button class="opt-btn ${selClass}" data-i="${i}">${opt.t}</button>`;
+  }).join('');
+
+  questionArea.innerHTML = `
+    <div>
+      <div class="question-title">Q${idx+1}. ${qobj.q}</div>
+      <div class="options">${optsHTML}</div>
+    </div>
+  `;
+  // attach handlers
+  document.querySelectorAll('.opt-btn').forEach(btn => {
+    btn.addEventListener('click', (e)=>{
+      const i = Number(btn.getAttribute('data-i'));
+      // remove selected class
+      document.querySelectorAll('.opt-btn').forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selected = i;
+      nextBtn.disabled = false;
+      // if last question, change text
+      if(idx === qa.length -1) nextBtn.textContent = '次へ（情報入力へ）';
+    });
+  });
+
+  // if we restored previous selected, enable next
+  if(selected !== null) nextBtn.disabled = false;
+}
+
+/* 診断ロジックの計算 */
+function calcScores(){
+  scoreLove = 0; scoreMarriage = 0;
+  for(let i=0;i<qa.length;i++){
+    const sel = answers[i];
+    if(sel === null || sel === undefined) continue;
+    scoreLove += qa[i].a[sel].love;
+    scoreMarriage += qa[i].a[sel].marriage;
+  }
+}
+
+/* submit: 保存→結果表示 */
+function submitForm(){
+  const ln = document.getElementById('lastName').value.trim();
+  const fn = document.getElementById('firstName').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const phone = document.getElementById('phone').value.trim();
+
+  if(!ln || !fn || !email || !phone){
+    alert('全ての必須項目を入力してください。');
+    return;
+  }
+
+  // スコア計算
+  calcScores();
+
+  const payload = {
+    lastName: ln,
+    firstName: fn,
+    email: email,
+    phone: phone,
+    answers: answers,
+    scoreLove: scoreLove,
+    scoreMarriage: scoreMarriage
+  };
+
+  saveStatus.textContent = '保存中…';
+  saveStatus.style.color = '#666';
+
+  // 1) Apps Script 実行環境があれば google.script.run を使う
+  if(typeof google !== 'undefined' && google.script && google.script.run){
+    // saveData をサーバー側で実装しておくこと（下にGASコードを載せています）
+    google.script.run
+      .withSuccessHandler(function(resp){
+        saveStatus.textContent = '保存しました。結果を表示します。';
+        showResult(false);
+      })
+      .withFailureHandler(function(err){
+        saveStatus.textContent = '保存に失敗しました（サーバーエラー）。結果は表示します。';
+        saveStatus.style.color = 'crimson';
+        showResult(true);
+      })
+      .saveData(payload);
+    return;
+  }
+
+  // 2) fetchでGAS WebアプリのURLを叩く（scriptUrl を設定している場合）
+  if(scriptUrl && scriptUrl !== "YOUR_SCRIPT_URL"){
+    fetch(scriptUrl, {
+      method:'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.text())
+    .then(txt => {
+      saveStatus.textContent = '保存しました（fetch）。結果を表示します。';
+      showResult(false);
+    })
+    .catch(err => {
+      console.warn(err);
+      saveStatus.textContent = '保存に失敗しました（fetchエラー）。結果は表示します。';
+      saveStatus.style.color = 'crimson';
+      showResult(true);
+    });
+    return;
+  }
+
+  // 3) どちらも無ければローカル動作：結果だけ表示（保存は行わない）
+  saveStatus.textContent = '保存先が未設定です。結果のみ表示します。';
+  saveStatus.style.color = '#b76e79';
+  showResult(true);
+}
+
+/* 結果表示 */
+function showResult(savedError){
+  // スコアはすでに計算済み
+  const loveLevel = scoreLove < 24 ? '低' : (scoreLove < 40 ? '中' : '高');
+  const marriageLevel = scoreMarriage < 24 ? '低' : (scoreMarriage < 40 ? '中' : '高');
+  const text = getResultText(loveLevel, marriageLevel);
+  formCard.style.display = 'none';
+  resultCard.style.display = 'block';
+  resultContent.innerHTML = `<h2 style="margin-top:0;color:${'#b76e79'}">${loveLevel} / ${marriageLevel} の診断結果</h2>
+    <div style="font-size:0.98rem;line-height:1.8;color:#333">${text}</div>
+    ${ savedError ? '<p style="color:crimson;margin-top:12px">※ データ保存に失敗しました。後で保存設定をご確認ください。</p>' : '' }
+  `;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* 9パターンの結果テキスト（各約300文字） */
+function getResultText(loveLevel, marriageLevel){
+  if(loveLevel==='高' && marriageLevel==='高'){
+    return "あなたは恋愛面でも結婚準備でも高い適応力を持つタイプです。出会いの場で相手を惹きつける魅力と、日常生活を支える堅実さを同時に備えているため、恋愛が自然に結婚につながることが多いでしょう。コミュニケーション能力に長け、衝突が起きても話し合いで解決できる点が強みです。ただし相手にも高い期待を抱きやすいので、時には小さな欠点を受け入れる寛容さを持つと関係はさらに安定します。"; 
+  }
+  if(loveLevel==='高' && marriageLevel==='中'){
+    return "恋愛においては非常に魅力的で情熱的。相手を惹きつける力があり、恋愛のスタートを得意とします。一方で結婚に必要な長期的な安定や生活設計には、まだ調整が必要かもしれません。日常のルーティンや金銭管理、価値観のすり合わせといった現実面を意識して話し合うことで、恋愛力を結婚力へとつなげられます。まずはパートナーと将来像を具体的に共有してみましょう。";
+  }
+  if(loveLevel==='高' && marriageLevel==='低'){
+    return "恋愛の場では圧倒的な魅力を発揮します。出会いから告白までもスムーズに進む反面、結婚生活に必要な計画性や安定感、日々の生活スキルは課題として残ることが多いタイプです。将来的に結婚を望むなら、貯蓄や家事分担、ライフプランなど“現実的な準備”を意識的に身につけることが重要です。情熱に実務力を織り交ぜると、恋愛が確かな未来へとつながります。";
+  }
+  if(loveLevel==='中' && marriageLevel==='高'){
+    return "あなたは結婚生活を営むうえで非常に頼りになる堅実派です。恋愛初期は大きなドラマを演出しないかもしれませんが、時間をかけて信頼関係を築けるため、長期的には良好なパートナーシップを形成できます。家庭を守る力や相手への配慮が強みで、結婚後の協力体制も期待できます。もし恋愛の深め方に不安があれば、デートの工夫や自己表現を少し増やすことで魅力がより伝わります。";
+  }
+  if(loveLevel==='中' && marriageLevel==='中'){
+    return "恋愛も結婚もバランスの取れた実直派です。突出した強みがあるわけではないものの、極端な欠点もなく、相手に安心感を与えられます。ただ、周囲に流されやすい面があるため、自分の希望や境界線を明確にする習慣を身につけると良いでしょう。価値観を言葉にして共有することで、恋愛から結婚までの道筋がより自然に、かつ確実になります。";
+  }
+  if(loveLevel==='中' && marriageLevel==='低'){
+    return "恋愛経験はそこそこあり、楽しめる力は持っているものの、結婚という長期的視点ではやや準備不足な面があります。情熱やコミュニケーションは得意でも、経済的な計画や毎日の家事・役割分担などの現実課題にストレスを感じやすいかもしれません。結婚を視野に入れるなら、少しずつでも計画性や責任感を身につけるトレーニングを意識すると安心感が生まれます。";
+  }
+  if(loveLevel==='低' && marriageLevel==='high' || (loveLevel==='低' && marriageLevel==='高')){
+    // safety: sometimes 'high' spelled differently; ensure condition
+    return "恋愛ではやや奥手でも、結婚相手としては非常に魅力的なタイプです。誠実さと堅実さがあり、生活を共にするにふさわしい安定感を備えています。初対面では地味に見えることがあっても、時間をかけてあなたの本当の価値が伝わりやすいのが特徴です。自分の魅力を過小評価せず、少しだけ勇気を出して行動してみると、良縁が近づきます。";
+  }
+  if(loveLevel==='低' && marriageLevel==='中'){
+    return "恋愛に関しては控えめで奥手な一方、結婚を視野に入れた時には誠実さが生きるタイプです。恋愛のきっかけ作りが苦手な場合は、紹介や共通の趣味など“出会い方”を工夫することでチャンスが増えます。結婚相手としての信頼性は高いので、まずは小さな一歩を踏み出して自己表現を増やすと、運命の相手と出会いやすくなります。";
+  }
+  // 最終デフォルト（恋愛低×結婚低）
+  return "現在は恋愛も結婚も経験や準備の面で伸びしろが大きい段階です。まずは小さな出会いを大切にし、自分の価値観や望む生活像を言葉にして整理することが大切。失敗を恐れず経験を重ねることで自信がつき、自然と良い関係を築けるようになります。焦らず一歩ずつ歩んでいきましょう。";
+}
+</script>
+</body>
+</html>
